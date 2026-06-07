@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:6
+    container_name: mongodb
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  livre-service:
+    build: ./bibliotheque-microservices/livre-service
+    container_name: livre-service
+    ports:
+      - '3001:3001'
+    environment:
+      - MONGO_URL=mongodb://mongodb:27017/bibliotheque_livres
+    depends_on:
+      - mongodb
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  membre-service:
+    build: ./bibliotheque-microservices/membre-service
+    container_name: membre-service
+    ports:
+      - '3002:3002'
+    environment:
+      - MONGO_URL=mongodb://mongodb:27017/bibliotheque_membres
+    depends_on:
+      - mongodb
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  emprunt-service:
+    build: ./bibliotheque-microservices/emprunt-service
+    container_name: emprunt-service
+    ports:
+      - '3003:3003'
+    environment:
+      - MONGO_URL=mongodb://mongodb:27017/bibliotheque_emprunts
+      - LIVRE_SERVICE=http://livre-service:3001
+      - MEMBRE_SERVICE=http://membre-service:3002
+    depends_on:
+      - mongodb
+      - livre-service
+      - membre-service
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  gateway:
+    build: ./gateway
+    container_name: gateway
+    ports:
+      - '3000:3000'
+    environment:
+      - LIVRE_SERVICE=http://livre-service:3001
+      - MEMBRE_SERVICE=http://membre-service:3002
+      - EMPRUNT_SERVICE=http://emprunt-service:3003
+    depends_on:
+      - livre-service
+      - membre-service
+      - emprunt-service
+    networks:
+      - app-network
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+
+networks:
+  app-network:
+    driver: bridge
